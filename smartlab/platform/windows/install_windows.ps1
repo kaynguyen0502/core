@@ -492,7 +492,8 @@ powercfg /hibernate off
 # ---------------------------------------------------------------- Xong
 $ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike "127.*" -and $_.PrefixOrigin -ne "WellKnown" } |
        Select-Object -First 1).IPAddress
-Write-Host "`n================ CÀI ĐẶT XONG ================" -ForegroundColor Green
+$Ver = (Select-String -Path "$App\smartlab\__init__.py" -Pattern '__version__ = "([^"]+)"').Matches[0].Groups[1].Value
+Write-Host "`n================ CÀI ĐẶT XONG – phiên bản $Ver ================" -ForegroundColor Green
 Write-Host "Dashboard TV       : http://${ip}:$WebPort/tv"
 Write-Host "Danh mục điểm đo   : http://${ip}:$WebPort/catalog   (admin / $adminPw)"
 Write-Host "Ghép cảm biến      : http://${ip}:$Z2mPort"

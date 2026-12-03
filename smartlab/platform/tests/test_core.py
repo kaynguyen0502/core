@@ -118,6 +118,8 @@ def test_api_status_and_catalog(session):
     c = TestClient(web.app)
     d = c.get("/api/status").json()
     assert d["total"] == 23  # 12 ngăn tủ + 6 phòng + 3 RO + 2 máy XN
+    from smartlab import __version__
+    assert d["version"] == __version__ and __version__.count(".") >= 2
     tl01 = next(p for p in d["points"] if p["code"] == "SH19-M")
     assert tl01["display"] == "4,6" and tl01["range"] == "2…8 °C"
     assert c.get("/tv").status_code == 200

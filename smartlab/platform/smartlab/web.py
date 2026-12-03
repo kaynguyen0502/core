@@ -18,6 +18,7 @@ from sqlalchemy import select
 from datetime import date, datetime, timedelta
 
 from . import alarms, api_poll, config, notify, records, service, settings, simulate, tts, tv_auto, tv_remote
+from . import __version__
 from . import db as dbmod
 from .db import init_db
 from .models import GROUPS, SOURCES, AlarmEvent, AuditLog, Point, PointState, ZaloLog
@@ -93,6 +94,7 @@ def api_status(s=Depends(db)):
     active = [i for i in items if i["state"] in ("alarm", "offline")]
     return {
         "site": config.SITE_NAME,
+        "version": __version__,
         "now": local(now).isoformat(),
         "counts": service.counts_by_state(i["state"] for i in items),
         "total": len(items),

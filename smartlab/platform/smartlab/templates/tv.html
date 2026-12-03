@@ -300,7 +300,7 @@ async function refresh() {
       : `<button type="button" class="mute" id="mute">Tạm tắt tiếng 30 phút</button>`);
     b.classList.toggle("on", alarms.length > 0);
     Sound.update(d.points);
-    document.getElementById("updated").textContent = "Cập nhật " + new Date(d.now).toLocaleTimeString("vi-VN", {timeZone: TZ});
+    document.getElementById("updated").textContent = "Cập nhật " + new Date(d.now).toLocaleTimeString("vi-VN", {timeZone: TZ}) + (d.version ? " · phiên bản " + d.version : "");
   } catch (e) {
     document.getElementById("updated").textContent = "Mất kết nối máy chủ – đang thử lại…";
   }
