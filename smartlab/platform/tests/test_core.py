@@ -89,10 +89,16 @@ def test_ro_camera_threshold(session):
     assert session.get(PointState, p.id).values["ec"] == 12.8
 
 
-def test_humidity_warn(session):
+def test_near_limit_is_normal_and_out_is_pending(session):
+    # sát ngưỡng (24 °C / 68 %, ngưỡng 15…25 °C / 50…70 %): vẫn bình thường, không ghi "gần ngưỡng"
     _send(session, "zigbee2mqtt/hs/mt01", '{"temperature": 24, "humidity": 68}', T0)
-    st = session.get(PointState, session.query(Point).filter_by(code="MT01").one().id)
-    assert st.state == "warn" and "độ ẩm" in st.message
+    pid = session.query(Point).filter_by(code="MT01").one().id
+    st = session.get(PointState, pid)
+    assert st.state == "ok" and st.message == ""
+    # vừa vượt ngưỡng: vàng "đang xác nhận" cho tới hết thời gian chờ, chưa gửi cảnh báo
+    assert _send(session, "zigbee2mqtt/hs/mt01", '{"temperature": 24, "humidity": 72}', T0 + timedelta(minutes=1)) == []
+    st = session.get(PointState, pid)
+    assert st.state == "warn" and "độ ẩm" in st.message and "gần ngưỡng" not in st.message
 
 
 def test_unknown_topic_ignored(session):

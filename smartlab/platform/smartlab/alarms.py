@@ -1,6 +1,6 @@
 """Tính trạng thái điểm đo và sinh sự kiện cảnh báo.
 
-Trạng thái: ok (bình thường) | warn (gần ngưỡng hoặc vừa vượt, đang chờ đủ thời gian xác nhận)
+Trạng thái: ok (bình thường, kể cả sát ngưỡng) | warn (vừa vượt ngưỡng, đang chờ đủ thời gian xác nhận)
            | alarm (vượt ngưỡng liên tục >= alarm_delay_min) | offline (mất tín hiệu)
 Sự kiện : alarm | reminder (nhắc lại) | normal (trở lại bình thường) | offline | online
 """
@@ -43,7 +43,7 @@ def limits(point):
 
 
 def classify(point, values):
-    """-> ('ok'|'warn'|'out', mô tả). Chỉ xét số đo đang có."""
+    """-> ('ok'|'out', mô tả). Chỉ xét số đo đang có. Sát ngưỡng vẫn là bình thường (khoa không cần báo)."""
     worst, notes = "ok", []
     for metric, lo, hi, margin in limits(point):
         v = values.get(metric)
@@ -53,10 +53,6 @@ def classify(point, values):
         if (lo is not None and v < lo) or (hi is not None and v > hi):
             worst = "out"
             notes.append(f"{LABEL[metric]} {fmt(v, digits)} {UNIT[metric]} ngoài ngưỡng {range_text(lo, hi, metric)}")
-        elif (lo is not None and v < lo + margin) or (hi is not None and v > hi - margin):
-            if worst == "ok":
-                worst = "warn"
-            notes.append(f"{LABEL[metric]} {fmt(v, digits)} {UNIT[metric]} gần ngưỡng")
     return worst, "; ".join(notes)
 
 
@@ -123,6 +119,6 @@ def evaluate(point, st, now, remind_minutes=30, seen_floor=None):
         if st.state == "alarm":
             events.append(("normal", f"ĐÃ BÌNH THƯỜNG {tag}: {note or 'trong ngưỡng'}."))
         st.out_since, st.alarm_since = None, None
-        st.state = "warn" if level == "warn" else "ok"
-        st.message = note
+        st.state = "ok"
+        st.message = ""
     return events
