@@ -28,15 +28,22 @@ def fmt(v, digits=1):
     return s.replace("-", "−")
 
 
+def ordered(lo, hi):
+    """Nhập ngược (vd ngăn đông ghi −15…−25) vẫn hiểu đúng: luôn trả (nhỏ, lớn)."""
+    if lo is not None and hi is not None and lo > hi:
+        return hi, lo
+    return lo, hi
+
+
 def limits(point):
     """[(metric, min, max, warn_margin)] theo ngưỡng đã khai báo."""
     out = []
     if point.temp_min is not None or point.temp_max is not None:
-        lo, hi = point.temp_min, point.temp_max
+        lo, hi = ordered(point.temp_min, point.temp_max)
         span = (hi - lo) if (lo is not None and hi is not None) else 5
         out.append(("temperature", lo, hi, max(0.5, span * 0.1)))
     if point.hum_min is not None or point.hum_max is not None:
-        out.append(("humidity", point.hum_min, point.hum_max, 3))
+        out.append(("humidity", *ordered(point.hum_min, point.hum_max), 3))
     if point.ec_max is not None:
         out.append(("ec", None, point.ec_max, point.ec_max * 0.2))
     return out
@@ -57,6 +64,7 @@ def classify(point, values):
 
 
 def range_text(lo, hi, metric):
+    lo, hi = ordered(lo, hi)
     vals = [x for x in (lo, hi) if x is not None]
     d = 0 if all(float(x).is_integer() for x in vals) else 1
     u = UNIT[metric]

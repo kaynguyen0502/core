@@ -230,6 +230,13 @@ async def catalog_save(code: str, request: Request, user=Depends(admin), s=Depen
         if creating or old != new:
             changes.append(f"{f}: {old!r} → {new!r}")
             setattr(p, f, new)
+    # Ngưỡng nhập ngược (min > max, hay gặp ở ngăn đông: −15 / −25) -> tự đổi chỗ
+    for lo_f, hi_f in (("temp_min", "temp_max"), ("hum_min", "hum_max")):
+        lo, hi = getattr(p, lo_f), getattr(p, hi_f)
+        if lo is not None and hi is not None and lo > hi:
+            setattr(p, lo_f, hi)
+            setattr(p, hi_f, lo)
+            changes.append(f"{lo_f}/{hi_f}: đổi chỗ → {hi!r}…{lo!r}")
     if creating:
         s.flush()
     if changes:

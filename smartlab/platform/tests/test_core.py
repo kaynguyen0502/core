@@ -575,3 +575,12 @@ def test_api_source_polls_ro01_and_stops_simulation(session, monkeypatch):
     pts = {x["code"]: x for x in c.get("/api/status").json()["points"]}
     assert pts["RO01"]["display"] == "0,06"
     assert session.query(Reading).filter(Reading.simulated.is_(False), Reading.metric == "ec").count() == 1
+
+
+def test_reversed_freezer_limits_are_understood():
+    from types import SimpleNamespace
+    p = SimpleNamespace(temp_min=-15.0, temp_max=-25.0, hum_min=None, hum_max=None, ec_max=None)
+    assert alarms.classify(p, {"temperature": -24.1})[0] == "ok"
+    assert alarms.classify(p, {"temperature": -17.7})[0] == "ok"
+    assert alarms.classify(p, {"temperature": -12.0})[0] == "out"
+    assert alarms.range_text(-15.0, -25.0, "temperature").startswith("−25")
