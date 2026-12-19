@@ -468,7 +468,8 @@ def backup_page(request: Request, msg: str = "", user=Depends(admin), s=Depends(
     return templates.TemplateResponse(request, "settings_backup.html", {
         **_nav(request, "sao-luu"), "c": c, "st": st, "folder": folder, "files": backup.list_backups(folder)[:40],
         "last_ok": _fmt_local(st.get("last_ok_utc")), "last_try": _fmt_local(st.get("last_try_utc")),
-        "engine": "SQLite" if config.DATABASE_URL.startswith("sqlite") else "MySQL", "msg": msg})
+        "engine": "SQLite" if config.DATABASE_URL.startswith("sqlite") else "MySQL", "msg": msg,
+        "pw_mask": settings.mask(c["copy_password"]), "is_share": bool(backup.share_root(c["copy_dir"]))})
 
 
 def _fmt_local(text):
@@ -492,7 +493,9 @@ async def backup_save(request: Request, user=Depends(admin), s=Depends(db)):
     except ValueError:
         keep = 30
     c = settings.put(s, "backup", {"enabled": f.get("enabled") in ("1", "on"), "time": t, "keep_days": keep,
-                                   "copy_dir": (f.get("copy_dir") or "").strip()}, user)
+                                   "copy_dir": (f.get("copy_dir") or "").strip(),
+                                   "copy_user": (f.get("copy_user") or "").strip(),
+                                   "copy_password": f.get("copy_password") or ""}, user)
     if f.get("now"):
         ok, st, _ = await run_in_threadpool(backup.run, c, None, None, True)
         msg = f"Đã sao lưu: {st['file']}" if ok else f"Sao lưu lỗi: {st['last_error']}"

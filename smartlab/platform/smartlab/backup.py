@@ -15,6 +15,7 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from urllib.parse import unquote, urlparse
 
@@ -88,9 +89,10 @@ def _dump_sqlite(url, dst_gz, tmpdir):
     if not os.path.isfile(src):
         raise RuntimeError(f"không thấy file CSDL {src}")
     raw = os.path.join(tmpdir, "copy.db")
-    with sqlite3.connect(src, timeout=30) as a, sqlite3.connect(raw) as b:
+    # closing(): phải đóng hẳn kết nối, nếu không Windows khóa file (WinError 32) khi xóa thư mục tạm
+    with closing(sqlite3.connect(src, timeout=30)) as a, closing(sqlite3.connect(raw)) as b:
         a.backup(b, pages=2000, sleep=0.05)
-    with sqlite3.connect(raw) as b:
+    with closing(sqlite3.connect(raw)) as b:
         ok = b.execute("PRAGMA quick_check").fetchone()[0]
     if ok != "ok":
         raise RuntimeError(f"bản sao kiểm tra lỗi: {ok}")
@@ -141,7 +143,10 @@ def make_backup(cfg, now_utc=None, url=None, suffix=""):
     ext = "db" if url.startswith("sqlite") else "sql"
     name = f"smartlab-{day.isoformat()}{suffix}.{ext}.gz"
     dst = os.path.join(folder, name)
-    with tempfile.TemporaryDirectory(dir=folder, prefix=".dang-sao-luu-") as tmp:
+    for old in os.listdir(folder):                    # thư mục tạm sót lại từ lần lỗi trước
+        if old.startswith(".dang-sao-luu-"):
+            shutil.rmtree(os.path.join(folder, old), ignore_errors=True)
+    with tempfile.TemporaryDirectory(dir=folder, prefix=".dang-sao-luu-", ignore_cleanup_errors=True) as tmp:
         part = os.path.join(tmp, name)
         if ext == "db":
             _dump_sqlite(url, part, tmp)
@@ -153,14 +158,42 @@ def make_backup(cfg, now_utc=None, url=None, suffix=""):
     second = (cfg.get("copy_dir") or "").strip()
     if second:
         try:
-            os.makedirs(second, exist_ok=True)
-            shutil.copy2(dst, os.path.join(second, name))
+            _copy_out(cfg, second, dst, name)
             prune(second, cfg.get("keep_days", 30), day)
             copied = second
-        except OSError as e:
+        except (OSError, RuntimeError) as e:
             copy_err = f"không chép được ra {second}: {e}"
     prune(folder, cfg.get("keep_days", 30), day)
     return {"file": name, "size": size, "copied_to": copied, "copy_error": copy_err}
+
+
+def share_root(path):
+    r"""\\máy\thư-mục\con -> \\máy\thư-mục ('' nếu không phải ổ mạng)."""
+    parts = [p for p in path.replace("/", "\\").split("\\") if p]
+    return "\\\\" + "\\".join(parts[:2]) if path.startswith(("\\\\", "//")) and len(parts) >= 2 else ""
+
+
+def _net_use(root, user, password):
+    """Đăng nhập ổ mạng bằng tài khoản riêng (dịch vụ chạy LocalSystem không có quyền vào máy khác)."""
+    subprocess.run(["net", "use", root, "/delete", "/y"], capture_output=True, timeout=30)
+    r = subprocess.run(["net", "use", root, password, f"/user:{user}", "/persistent:no"],
+                       capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        raise RuntimeError("đăng nhập ổ mạng lỗi: " + ((r.stderr or r.stdout or "").strip()[-200:] or "không rõ"))
+
+
+def _copy_out(cfg, second, src, name):
+    def attempt():
+        os.makedirs(second, exist_ok=True)
+        shutil.copy2(src, os.path.join(second, name))
+    try:
+        attempt()
+    except OSError:
+        root, user = share_root(second), (cfg.get("copy_user") or "").strip()
+        if not (root and user):
+            raise
+        _net_use(root, user, cfg.get("copy_password") or "")
+        attempt()
 
 
 # ---------------------------------------------------------------- lịch hằng ngày

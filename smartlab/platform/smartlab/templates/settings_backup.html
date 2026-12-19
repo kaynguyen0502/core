@@ -2,7 +2,7 @@
 {% block title %}Sao lưu{% endblock %}
 {% block heading %}Sao lưu dữ liệu{% endblock %}
 {% block body %}
-{% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
+{% if msg %}<div class="msg"{% if 'lỗi' in msg or 'không chép' in msg %} style="background:#fdecea;color:var(--bad)"{% endif %}>{{ msg }}</div>{% endif %}
 <div class="card">
   <h2>Tình trạng</h2>
   {% if st.last_error %}
@@ -30,8 +30,13 @@
   <label>Chép thêm 1 bản ra (ổ cứng ngoài / ổ mạng)
     <input type="text" name="copy_dir" value="{{ c.copy_dir }}" placeholder="vd E:\SmartLab-backup hoặc \\may-chu\chia-se\SmartLab">
   </label>
+  <div class="row">
+    <label>Tài khoản ổ mạng (nếu cần)<input type="text" name="copy_user" value="{{ c.copy_user }}" placeholder="vd 10.0.0.20\backup" autocomplete="off"></label>
+    <label>Mật khẩu ổ mạng<input type="password" name="copy_password" value="{{ pw_mask }}" placeholder="{{ 'giữ nguyên' if pw_mask else '' }}" autocomplete="new-password"></label>
+  </div>
   <p class="hint">Nên chép ra một ổ khác máy chủ: hỏng ổ cứng máy chủ thì bản sao lưu trong máy cũng mất theo.
-    Ổ mạng phải cho tài khoản chạy dịch vụ SmartLab (LocalSystem) quyền ghi.</p>
+    Dịch vụ SmartLab chạy bằng tài khoản hệ thống (LocalSystem), không dùng được ổ mạng đã kết nối sẵn trong Windows:
+    với ổ mạng dạng <code>\\máy\thư-mục</code> hãy điền tài khoản có quyền ghi vào thư mục đó (để trống mật khẩu = giữ mật khẩu cũ).</p>
   <div class="row" style="flex:0">
     <div><button type="submit">Lưu</button></div>
     <div><button type="submit" name="now" value="1" class="sec">Lưu và sao lưu ngay</button></div>

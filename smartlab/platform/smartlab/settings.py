@@ -37,6 +37,8 @@ DEFAULTS = {
         "keep_days": 30,                  # giữ bao nhiêu ngày
         "dir": "",                        # trống = SMARTLAB_BACKUP_DIR (mặc định <cài đặt>\\backup)
         "copy_dir": "",                   # chép thêm 1 bản: ổ cứng ngoài (vd E:\\SmartLab-backup) hoặc ổ mạng
+        "copy_user": "",                  # tài khoản vào ổ mạng (vd MAY-NAS\\backup); trống = không đăng nhập
+        "copy_password": "",
     },
     "simulate": {"values": {}},
     "api": {"sources": []},               # [{"code","url","token","path","every_min"}] – đọc số đo qua API HTTP           # {mã điểm: giá trị} – số đo giả lập tạm thời, gửi mỗi 5 phút
@@ -57,7 +59,7 @@ DEFAULTS = {
         "offline_text": "Chú ý. {ten} mất tín hiệu.",
     },
 }
-SECRETS = {"zalo": ("api_key",), "sound": ("fpt_key", "google_credentials")}
+SECRETS = {"zalo": ("api_key",), "sound": ("fpt_key", "google_credentials"), "backup": ("copy_password",)}
 # loại sự kiện -> công tắc trên trang cấu hình Zalo
 KIND_SWITCH = {"alarm": "on_alarm", "reminder": "on_alarm", "normal": "on_alarm_end",
                "offline": "on_offline", "online": "on_offline"}

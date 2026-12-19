@@ -644,3 +644,22 @@ def test_backup_settings_page(session, tmp_path, monkeypatch):
     assert cfg["time"] == "03:05" and cfg["keep_days"] == 60
     assert web.api_status(session)["backup"]["file"] == "smartlab-2026-12-19-2130.db.gz"
     assert c.get("/cai-dat/sao-luu/tai/..%2F.env", auth=auth).status_code == 404
+
+
+def test_backup_network_share_login_retry(tmp_path, monkeypatch):
+    from smartlab import backup
+    calls, state = [], {"logged_in": False}
+    real_copy = backup.shutil.copy2
+
+    def fake_copy(src, dst):
+        if not state["logged_in"]:
+            raise PermissionError("Access is denied")
+        return real_copy(src, tmp_path / "share.gz")
+    monkeypatch.setattr(backup.shutil, "copy2", fake_copy)
+    monkeypatch.setattr(backup.os, "makedirs", lambda *a, **k: None)
+    monkeypatch.setattr(backup, "_net_use", lambda root, u, p: (calls.append((root, u, p)), state.update(logged_in=True)))
+    src = tmp_path / "a.gz"
+    src.write_bytes(b"x")
+    cfg = {"copy_user": "nas\\bk", "copy_password": "pw"}
+    backup._copy_out(cfg, r"\\10.0.0.20\BK-Smartlab", str(src), "a.gz")
+    assert calls == [(r"\\10.0.0.20\BK-Smartlab", "nas\\bk", "pw")] and (tmp_path / "share.gz").exists()
