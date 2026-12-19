@@ -133,6 +133,14 @@ if (-not (Test-Path "$MosqDir\mosquitto.exe")) {
 }
 if (-not (Test-Path "$MosqDir\mosquitto.exe")) { Fail "Chưa có Mosquitto tại $MosqDir. Tải bản cài Windows tại mosquitto.org rồi chạy lại." }
 
+# Cập nhật bản đang chạy: giữ loại CSDL cũ (không tự chuyển SQLite -> MySQL rồi "mất" dữ liệu)
+$OldEnv = "$App\.env"
+if (-not $UseSQLite -and -not $PSBoundParameters.ContainsKey("MySqlBin") -and (Test-Path $OldEnv) -and
+    (Select-String -Path $OldEnv -Pattern '^\s*SMARTLAB_DB_URL\s*=\s*sqlite' -Quiet)) {
+    $UseSQLite = $true
+    Info "Bản đang chạy dùng SQLite: giữ nguyên SQLite"
+}
+
 # MySQL
 if (-not $MySqlBin) {
     $found = Get-ChildItem "$env:ProgramFiles\MySQL\MySQL Server *\bin\mysql.exe" -ErrorAction SilentlyContinue |
@@ -176,6 +184,9 @@ $adminPw = Keep "SMARTLAB_ADMIN_PASSWORD" (New-Password)
 $dbUrl = if ($UseSQLite) { "sqlite:///$($InstallDir -replace '\\','/')/data/smartlab-platform.db" }
          else { "mysql+pymysql://smartlab:$dbPw@localhost:3306/smartlab?charset=utf8mb4" }
 $mysqldump = if ($UseSQLite) { "" } else { Join-Path (Split-Path $MySqlBin) "mysqldump.exe" }
+# Ở Đà Nẵng khoa tên "Sinh Hóa" (không phải "Hóa Sinh" như ở Huế): sửa tên cũ đặt nhầm
+$siteName = Keep "SMARTLAB_SITE_NAME" "Khoa Sinh Hóa · BVĐK Đà Nẵng"
+if ($siteName -eq "Khoa Hóa Sinh · BVĐK Đà Nẵng") { $siteName = "Khoa Sinh Hóa · BVĐK Đà Nẵng" }
 $envText = @"
 # SmartLab – cấu hình máy chủ (tạo bởi install_windows.ps1). Giữ bí mật file này.
 SMARTLAB_DB_PASSWORD=$dbPw
@@ -187,7 +198,7 @@ SMARTLAB_MQTT_PASSWORD=$mqttPw
 Z2M_MQTT_PASSWORD=$z2mPw
 RO01_MQTT_PASSWORD=$ro1Pw
 RO02_MQTT_PASSWORD=$ro2Pw
-SMARTLAB_SITE_NAME=$(Keep "SMARTLAB_SITE_NAME" "Khoa Hóa Sinh · BVĐK Đà Nẵng")
+SMARTLAB_SITE_NAME=$siteName
 SMARTLAB_ADMIN_USER=$(Keep "SMARTLAB_ADMIN_USER" "admin")
 SMARTLAB_ADMIN_PASSWORD=$adminPw
 SMARTLAB_ZALO_SEND_URL=$(Keep "SMARTLAB_ZALO_SEND_URL" "")
@@ -300,6 +311,15 @@ function Get-FreePort([int]$port, [string]$label) {
         Info "${label}: cổng $p đang được '$who' dùng"
     }
     Fail "Không tìm được cổng trống cho $label từ $port."
+}
+# Cập nhật: giữ cổng đang dùng (tivi / bookmark không phải sửa), trừ khi chạy với -WebPort / -Z2mPort
+if (-not $PSBoundParameters.ContainsKey("WebPort")) {
+    $oldArgs = ((& nssm get SmartLab-Web AppParameters 2>$null) -join " ") -replace "`0", ""
+    if ($oldArgs -match '--port\s+(\d+)') { $WebPort = [int]$Matches[1]; Info "Giữ cổng dashboard $WebPort" }
+}
+if (-not $PSBoundParameters.ContainsKey("Z2mPort") -and (Test-Path "$Z2m\data\configuration.yaml")) {
+    $oldYaml = Get-Content -Raw -Encoding UTF8 "$Z2m\data\configuration.yaml"
+    if ($oldYaml -match '(?ms)^frontend:.*?^\s+port:\s*(\d+)') { $Z2mPort = [int]$Matches[1] }
 }
 $WebPort = Get-FreePort $WebPort "Dashboard"
 $Z2mPort = Get-FreePort $Z2mPort "Zigbee2MQTT"

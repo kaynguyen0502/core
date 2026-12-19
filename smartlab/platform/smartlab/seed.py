@@ -1,4 +1,4 @@
-"""Danh mục ban đầu – Khoa Hóa Sinh, BVĐK Đà Nẵng (theo "Danh sách tủ lạnh_SH.xlsx" của khoa).
+"""Danh mục ban đầu – Khoa Sinh Hóa, BVĐK Đà Nẵng (theo "Danh sách tủ lạnh_SH.xlsx" của khoa).
 
 Mã điểm đo dùng mã thiết bị của khoa: SH19-M = tủ SH.19 ngăn mát, SH19-D = ngăn đông.
 Ngưỡng lấy từ cột "Ngưỡng an toàn"; ngưỡng một phía (vd "< −20 °C") để trống cận còn lại.

@@ -34,7 +34,7 @@ MQTT_PASSWORD = _env("SMARTLAB_MQTT_PASSWORD")
 # Các nhánh topic cần nghe
 MQTT_SUBSCRIBE = [t.strip() for t in _env("SMARTLAB_MQTT_SUBSCRIBE", "zigbee2mqtt/#,smartlab/#").split(",") if t.strip()]
 
-SITE_NAME = _env("SMARTLAB_SITE_NAME", "Khoa Hóa Sinh · BVĐK Đà Nẵng")
+SITE_NAME = _env("SMARTLAB_SITE_NAME", "Khoa Sinh Hóa · BVĐK Đà Nẵng")
 TIMEZONE = _env("SMARTLAB_TZ", "Asia/Ho_Chi_Minh")
 
 ZALO_SEND_URL = _env("SMARTLAB_ZALO_SEND_URL")          # https://bot-api.zaloplatforms.com/bot<TOKEN>/sendMessage
