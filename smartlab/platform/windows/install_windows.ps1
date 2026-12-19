@@ -141,6 +141,15 @@ if (-not $UseSQLite -and -not $PSBoundParameters.ContainsKey("MySqlBin") -and (T
     Info "Bản đang chạy dùng SQLite: giữ nguyên SQLite"
 }
 
+# Cập nhật: giữ cổng MQTT đang dùng (vd 1884 khi cổng 1883 là MQTT của dự án khác trên cùng máy)
+if (-not $PSBoundParameters.ContainsKey("MqttPort") -and (Test-Path "$Mq\mosquitto.conf")) {
+    $oldListen = Select-String -Path "$Mq\mosquitto.conf" -Pattern '^\s*listener\s+(\d+)' | Select-Object -First 1
+    if ($oldListen) {
+        $MqttPort = [int]$oldListen.Matches[0].Groups[1].Value
+        Info "Giữ cổng MQTT $MqttPort của bản đang chạy"
+    }
+}
+
 # MySQL
 if (-not $MySqlBin) {
     $found = Get-ChildItem "$env:ProgramFiles\MySQL\MySQL Server *\bin\mysql.exe" -ErrorAction SilentlyContinue |
@@ -264,6 +273,9 @@ if ($busy) {
     $svc = Get-CimInstance Win32_Service | Where-Object { $_.ProcessId -eq $busy.OwningProcess } | Select-Object -First 1
     Info "Cổng $MqttPort đang được dùng bởi '$($proc.ProcessName)' (PID $($busy.OwningProcess)$(if ($svc) { ", dịch vụ $($svc.Name)" }))."
     Info "  Có thể là MQTT của dự án khác trên máy này."
+    if ($svc -and $svc.Name -notlike "SmartLab-*") {
+        Info "  KHÔNG nên tắt nếu đó là MQTT của hệ thống khác (vd Huyết học – Truyền máu): bấm N rồi chạy lại với -MqttPort 1884."
+    }
     $ans = Read-Host "    Tắt hẳn chương trình đó để SmartLab dùng cổng $MqttPort? (Y = tắt, N = dừng cài, chạy lại với -MqttPort 1884)"
     if ($ans -notmatch '^[Yy]') { Fail "Chưa cài tiếp. Muốn chạy song song: .\install_windows.ps1 -UseSQLite -MqttPort 1884" }
     if ($svc) {
