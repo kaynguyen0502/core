@@ -42,7 +42,7 @@ code{background:#eef2f8;padding:1px 5px;border-radius:4px}
     <a href="/catalog">Danh mục điểm đo</a>
     <a href="/tv">Dashboard</a>
   </nav>
-  {% if msg %}<div class="msg" role="status">{{ msg }}</div>{% endif %}
+  {% if msg %}<div class="msg" role="status"{% if 'lỗi' in msg or 'không chép' in msg %} style="background:#fdecea;color:var(--bad)"{% endif %}>{{ msg }}</div>{% endif %}
   {% block body %}{% endblock %}
 </div>
 <script>

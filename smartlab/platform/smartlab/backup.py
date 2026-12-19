@@ -173,13 +173,26 @@ def share_root(path):
     return "\\\\" + "\\".join(parts[:2]) if path.startswith(("\\\\", "//")) and len(parts) >= 2 else ""
 
 
+def _users_to_try(root, user):
+    """'Administrator' -> thử '10.0.0.20\\Administrator' trước: tài khoản không ghi tên máy bị Windows hiểu
+    là tài khoản của máy chủ SmartLab / tài khoản hệ thống (lỗi 1312 khi chạy trong dịch vụ)."""
+    if "\\" in user or "@" in user:
+        return [user]
+    host = root.lstrip("\\").split("\\")[0]
+    return [f"{host}\\{user}", user]
+
+
 def _net_use(root, user, password):
     """Đăng nhập ổ mạng bằng tài khoản riêng (dịch vụ chạy LocalSystem không có quyền vào máy khác)."""
-    subprocess.run(["net", "use", root, "/delete", "/y"], capture_output=True, timeout=30)
-    r = subprocess.run(["net", "use", root, password, f"/user:{user}", "/persistent:no"],
-                       capture_output=True, text=True, timeout=60)
-    if r.returncode != 0:
-        raise RuntimeError("đăng nhập ổ mạng lỗi: " + ((r.stderr or r.stdout or "").strip()[-200:] or "không rõ"))
+    err = ""
+    for u in _users_to_try(root, user):
+        subprocess.run(["net", "use", root, "/delete", "/y"], capture_output=True, timeout=30)
+        r = subprocess.run(["net", "use", root, password, f"/user:{u}", "/persistent:no"],
+                           capture_output=True, text=True, timeout=60)
+        if r.returncode == 0:
+            return
+        err = f"{u}: " + ((r.stderr or r.stdout or "").strip()[-200:] or "không rõ")
+    raise RuntimeError("đăng nhập ổ mạng lỗi (" + err + ")")
 
 
 def _copy_out(cfg, second, src, name):

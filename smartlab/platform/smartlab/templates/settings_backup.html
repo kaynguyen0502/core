@@ -2,7 +2,6 @@
 {% block title %}Sao lưu{% endblock %}
 {% block heading %}Sao lưu dữ liệu{% endblock %}
 {% block body %}
-{% if msg %}<div class="msg"{% if 'lỗi' in msg or 'không chép' in msg %} style="background:#fdecea;color:var(--bad)"{% endif %}>{{ msg }}</div>{% endif %}
 <div class="card">
   <h2>Tình trạng</h2>
   {% if st.last_error %}

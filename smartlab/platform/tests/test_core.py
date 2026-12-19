@@ -663,3 +663,9 @@ def test_backup_network_share_login_retry(tmp_path, monkeypatch):
     cfg = {"copy_user": "nas\\bk", "copy_password": "pw"}
     backup._copy_out(cfg, r"\\10.0.0.20\BK-Smartlab", str(src), "a.gz")
     assert calls == [(r"\\10.0.0.20\BK-Smartlab", "nas\\bk", "pw")] and (tmp_path / "share.gz").exists()
+
+
+def test_backup_share_user_is_qualified_with_host():
+    from smartlab import backup
+    assert backup._users_to_try(r"\\10.0.0.20\BK-Smartlab", "Administrator") == ["10.0.0.20\\Administrator", "Administrator"]
+    assert backup._users_to_try(r"\\nas\bk", "NAS\\bk") == ["NAS\\bk"]
