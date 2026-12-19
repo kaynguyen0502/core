@@ -1,0 +1,57 @@
+{% extends "settings_layout.html" %}
+{% block title %}Sao lưu{% endblock %}
+{% block heading %}Sao lưu dữ liệu{% endblock %}
+{% block body %}
+{% if msg %}<div class="msg">{{ msg }}</div>{% endif %}
+<div class="card">
+  <h2>Tình trạng</h2>
+  {% if st.last_error %}
+    <p class="bad"><b>Lần sao lưu gần nhất bị lỗi</b> ({{ last_try }}): {{ st.last_error }}</p>
+  {% endif %}
+  {% if last_ok %}
+    <p class="ok"><b>Sao lưu thành công gần nhất:</b> {{ last_ok }} – {{ st.file }} ({{ '%.1f' % (st.size / 1e6) }} MB)</p>
+  {% else %}
+    <p class="hint">Chưa có bản sao lưu nào. Bấm “Sao lưu ngay” để tạo bản đầu tiên.</p>
+  {% endif %}
+  {% if st.copy_error %}<p class="bad">{{ st.copy_error }}</p>
+  {% elif st.copied_to %}<p class="ok">Đã chép thêm 1 bản ra {{ st.copied_to }}</p>{% endif %}
+  <p class="hint">CSDL: {{ engine }}. Thư mục sao lưu trên máy chủ: <code>{{ folder }}</code>.
+    Mỗi ngày một file nén <code>smartlab-NĂM-THÁNG-NGÀY.{{ 'db' if engine == 'SQLite' else 'sql' }}.gz</code>
+    chứa toàn bộ số đo, sổ theo dõi ISO, nhật ký cảnh báo và cấu hình. Sao lưu lỗi sẽ báo qua Zalo (một lần mỗi ngày).</p>
+</div>
+
+<form method="post" action="/cai-dat/sao-luu" class="card">
+  <h2>Cấu hình</h2>
+  <label class="inline"><input type="checkbox" name="enabled" value="1" {{ 'checked' if c.enabled }}> Tự sao lưu mỗi ngày</label>
+  <div class="row">
+    <label>Giờ sao lưu<input type="text" name="time" value="{{ c.time }}" placeholder="02:30"></label>
+    <label>Giữ bao nhiêu ngày<input type="number" name="keep_days" min="7" max="3650" value="{{ c.keep_days }}"></label>
+  </div>
+  <label>Chép thêm 1 bản ra (ổ cứng ngoài / ổ mạng)
+    <input type="text" name="copy_dir" value="{{ c.copy_dir }}" placeholder="vd E:\SmartLab-backup hoặc \\may-chu\chia-se\SmartLab">
+  </label>
+  <p class="hint">Nên chép ra một ổ khác máy chủ: hỏng ổ cứng máy chủ thì bản sao lưu trong máy cũng mất theo.
+    Ổ mạng phải cho tài khoản chạy dịch vụ SmartLab (LocalSystem) quyền ghi.</p>
+  <div class="row" style="flex:0">
+    <div><button type="submit">Lưu</button></div>
+    <div><button type="submit" name="now" value="1" class="sec">Lưu và sao lưu ngay</button></div>
+  </div>
+</form>
+
+<div class="card">
+  <h2>Các bản sao lưu</h2>
+  {% if files %}
+  <table>
+    <thead><tr><th>File</th><th>Ngày</th><th>Dung lượng</th><th></th></tr></thead>
+    <tbody>
+    {% for name, size, day in files %}
+      <tr><td><code>{{ name }}</code></td><td>{{ day[8:10] }}/{{ day[5:7] }}/{{ day[:4] }}</td>
+        <td>{{ '%.1f' % (size / 1e6) }} MB</td><td><a href="/cai-dat/sao-luu/tai/{{ name }}">Tải về</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="hint">Chưa có file nào.</p>{% endif %}
+  <p class="hint"><b>Khôi phục</b> (SQLite): dừng dịch vụ <code>SmartLab-Web</code> và <code>SmartLab-Worker</code>,
+    giải nén file .gz (7-Zip), chép đè lên file CSDL trong thư mục <code>data</code>, rồi khởi động lại hai dịch vụ.</p>
+</div>
+{% endblock %}

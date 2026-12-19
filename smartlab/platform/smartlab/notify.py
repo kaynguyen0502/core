@@ -16,7 +16,7 @@ import httpx
 from . import config, settings
 
 log = logging.getLogger("smartlab.notify")
-ICON = {"alarm": "🔴", "reminder": "🔴", "normal": "🟢", "offline": "⚠️", "online": "🟢"}
+ICON = {"alarm": "🔴", "reminder": "🔴", "normal": "🟢", "offline": "⚠️", "online": "🟢", "system": "⚠️"}
 _queue = queue.Queue(maxsize=200)
 _thread = None
 
@@ -143,6 +143,16 @@ def send_events(events, session=None):
             continue
         _enqueue(z, compose(z, ev.kind, ev.message, ev.ts))
         ev.notified = True
+
+
+def send_system(session, message):
+    """Tin hệ thống (vd sao lưu lỗi) tới các người nhận Zalo, nếu Zalo đang bật."""
+    z = settings.get(session, "zalo")
+    if not z["enabled"] or settings.zalo_ready(z):
+        return False
+    from .service import utcnow
+    _enqueue(z, compose(z, "system", message, utcnow()))
+    return True
 
 
 def send_test(session, only=None):

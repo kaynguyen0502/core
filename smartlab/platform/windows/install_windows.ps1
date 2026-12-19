@@ -175,6 +175,7 @@ $adminPw = Keep "SMARTLAB_ADMIN_PASSWORD" (New-Password)
 
 $dbUrl = if ($UseSQLite) { "sqlite:///$($InstallDir -replace '\\','/')/data/smartlab-platform.db" }
          else { "mysql+pymysql://smartlab:$dbPw@localhost:3306/smartlab?charset=utf8mb4" }
+$mysqldump = if ($UseSQLite) { "" } else { Join-Path (Split-Path $MySqlBin) "mysqldump.exe" }
 $envText = @"
 # SmartLab – cấu hình máy chủ (tạo bởi install_windows.ps1). Giữ bí mật file này.
 SMARTLAB_DB_PASSWORD=$dbPw
@@ -192,6 +193,8 @@ SMARTLAB_ADMIN_PASSWORD=$adminPw
 SMARTLAB_ZALO_SEND_URL=$(Keep "SMARTLAB_ZALO_SEND_URL" "")
 SMARTLAB_ZALO_CHAT_IDS=$(Keep "SMARTLAB_ZALO_CHAT_IDS" "")
 SMARTLAB_WATCHDOG_URL=$(Keep "SMARTLAB_WATCHDOG_URL" "")
+SMARTLAB_BACKUP_DIR=$(Keep "SMARTLAB_BACKUP_DIR" "$InstallDir\backup")
+SMARTLAB_MYSQLDUMP=$(Keep "SMARTLAB_MYSQLDUMP" $mysqldump)
 "@
 
 # ---------------------------------------------------------------- 3. Mã nguồn + Python
@@ -500,6 +503,7 @@ Write-Host "Ghép cảm biến      : http://${ip}:$Z2mPort"
 Write-Host "MQTT cho camera RO : máy chủ $ip, cổng $MqttPort; ro01 / $ro1Pw ; ro02 / $ro2Pw"
 Write-Host "Mật khẩu lưu tại   : $EnvFile (chỉ Administrators đọc được)"
 Write-Host "Nhật ký            : $Logs"
+Write-Host "Sao lưu hằng ngày  : $InstallDir\backup lúc 02:30 (sửa ở http://${ip}:$WebPort/cai-dat/sao-luu)"
 Write-Host "`nViệc còn lại làm tay:" -ForegroundColor Yellow
 Write-Host " 1. BIOS: 'Restore on AC Power Loss' = Power On"
 Write-Host " 2. Windows Update: đặt Active hours / tạm dừng, cập nhật thủ công ngoài giờ"

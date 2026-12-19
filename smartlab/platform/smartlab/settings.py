@@ -31,6 +31,13 @@ DEFAULTS = {
         "on_power": True,                 # tivi vừa bật -> tự mở dashboard
         "keep_open": False,               # trình duyệt bị đóng -> tự mở lại (sau 10 phút)
     },
+    "backup": {                           # sao lưu CSDL hằng ngày
+        "enabled": True,
+        "time": "02:30",                  # giờ chạy mỗi ngày (máy chủ nhàn)
+        "keep_days": 30,                  # giữ bao nhiêu ngày
+        "dir": "",                        # trống = SMARTLAB_BACKUP_DIR (mặc định <cài đặt>\\backup)
+        "copy_dir": "",                   # chép thêm 1 bản: ổ cứng ngoài (vd E:\\SmartLab-backup) hoặc ổ mạng
+    },
     "simulate": {"values": {}},
     "api": {"sources": []},               # [{"code","url","token","path","every_min"}] – đọc số đo qua API HTTP           # {mã điểm: giá trị} – số đo giả lập tạm thời, gửi mỗi 5 phút
     "sound": {

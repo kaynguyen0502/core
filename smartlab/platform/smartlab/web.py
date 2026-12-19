@@ -2,6 +2,7 @@
 
 Chạy: uvicorn smartlab.web:app --host 0.0.0.0 --port 8000
 """
+import os
 import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -13,11 +14,13 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.templating import Jinja2Templates
 from fastapi import Request
+from starlette.concurrency import run_in_threadpool
+from urllib.parse import quote
 from sqlalchemy import select
 
 from datetime import date, datetime, timedelta
 
-from . import alarms, api_poll, config, notify, records, service, settings, simulate, tts, tv_auto, tv_remote
+from . import alarms, api_poll, backup, config, notify, records, service, settings, simulate, tts, tv_auto, tv_remote
 from . import __version__
 from . import db as dbmod
 from .db import init_db
@@ -101,6 +104,7 @@ def api_status(s=Depends(db)):
         "active_alarms": [{"code": i["code"], "name": i["name"], "state": i["state"], "message": i["message"]}
                           for i in active],
         "points": items,
+        "backup": _backup_brief(s),
     }
 
 
@@ -440,6 +444,72 @@ async def sim_save(request: Request, user=Depends(admin), s=Depends(db)):
     s.commit()
     n, _ = simulate.inject(s)                           # áp dụng ngay, không chờ 5 phút
     return RedirectResponse(f"/cai-dat/gia-lap?msg=Đã lưu, đang giả lập {n} điểm", status_code=303)
+
+
+# ---------------------------------------------------------------- sao lưu
+def _backup_brief(s):
+    st = backup.read_status(settings.get(s, "backup"))
+    return {"last_ok": _iso_local(st.get("last_ok_utc")), "file": st.get("file", ""),
+            "error": st.get("last_error", ""), "copy_error": st.get("copy_error", "")}
+
+
+def _iso_local(text):
+    try:
+        return local(datetime.fromisoformat(text)).isoformat() if text else ""
+    except ValueError:
+        return ""
+
+
+@app.get("/cai-dat/sao-luu", response_class=HTMLResponse)
+def backup_page(request: Request, msg: str = "", user=Depends(admin), s=Depends(db)):
+    c = settings.get(s, "backup")
+    st = backup.read_status(c)
+    folder = backup.backup_dir(c)
+    return templates.TemplateResponse(request, "settings_backup.html", {
+        **_nav(request, "sao-luu"), "c": c, "st": st, "folder": folder, "files": backup.list_backups(folder)[:40],
+        "last_ok": _fmt_local(st.get("last_ok_utc")), "last_try": _fmt_local(st.get("last_try_utc")),
+        "engine": "SQLite" if config.DATABASE_URL.startswith("sqlite") else "MySQL", "msg": msg})
+
+
+def _fmt_local(text):
+    iso = _iso_local(text)
+    return datetime.fromisoformat(iso).strftime("%H:%M %d/%m/%Y") if iso else ""
+
+
+@app.post("/cai-dat/sao-luu")
+async def backup_save(request: Request, user=Depends(admin), s=Depends(db)):
+    f = await request.form()
+    t = (f.get("time") or "02:30").strip()
+    try:
+        hh, mm = (int(x) for x in t.split(":"))
+        if not (0 <= hh < 24 and 0 <= mm < 60):
+            raise ValueError
+        t = f"{hh:02d}:{mm:02d}"
+    except ValueError:
+        return RedirectResponse("/cai-dat/sao-luu?msg=Giờ sao lưu phải dạng HH:MM", status_code=303)
+    try:
+        keep = max(7, min(int(f.get("keep_days") or 30), 3650))
+    except ValueError:
+        keep = 30
+    c = settings.put(s, "backup", {"enabled": f.get("enabled") in ("1", "on"), "time": t, "keep_days": keep,
+                                   "copy_dir": (f.get("copy_dir") or "").strip()}, user)
+    if f.get("now"):
+        ok, st, _ = await run_in_threadpool(backup.run, c, None, None, True)
+        msg = f"Đã sao lưu: {st['file']}" if ok else f"Sao lưu lỗi: {st['last_error']}"
+        if ok and st.get("copy_error"):
+            msg += f" (nhưng {st['copy_error']})"
+        return RedirectResponse(f"/cai-dat/sao-luu?msg={quote(msg)}", status_code=303)
+    return RedirectResponse("/cai-dat/sao-luu?msg=Đã lưu", status_code=303)
+
+
+@app.get("/cai-dat/sao-luu/tai/{name}")
+def backup_download(name: str, user=Depends(admin), s=Depends(db)):
+    if not backup.NAME_RE.match(name):
+        raise HTTPException(404)
+    path = os.path.join(backup.backup_dir(settings.get(s, "backup")), name)
+    if not os.path.isfile(path):
+        raise HTTPException(404)
+    return FileResponse(path, filename=name, media_type="application/gzip")
 
 
 # ---------------------------------------------------------------- tivi

@@ -10,6 +10,7 @@ Python (FastAPI) + MySQL + MQTT (Mosquitto) + Zigbee2MQTT, chạy bằng Docker 
 | Dashboard TV | `/tv`: 8 tủ (12 ngăn), 3 máy RO, 2 máy XN, 6 vị trí phòng; tự làm mới 10 giây; giờ Việt Nam |
 | Cảnh báo | Vượt ngưỡng liên tục quá thời gian trễ → Zalo; nhắc lại 30 phút; báo trở lại bình thường; mất tín hiệu |
 | Chống báo nhầm | Mở cửa tủ ngắn không báo; điểm chưa ghép nối không báo; khởi động lại máy chủ không báo mất tín hiệu hàng loạt |
+| Sao lưu | Mỗi ngày 02:30 nén toàn bộ CSDL vào `<cài đặt>\backup` (giữ 30 ngày), chép thêm 1 bản ra ổ ngoài / ổ mạng nếu khai báo; lỗi báo Zalo; sửa và tải bản sao lưu ở `/cai-dat/sao-luu` |
 | API | `/api/status`, `/api/events` |
 | Giả lập | `tools/simulator.py`: 23 điểm đo, kịch bản bình thường / có sự cố |
 

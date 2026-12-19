@@ -46,6 +46,9 @@ REMIND_MINUTES = int(_env("SMARTLAB_REMIND_MINUTES", "30"))
 LOG_TIMES = [t.strip() for t in _env("SMARTLAB_LOG_TIMES", "07:00,13:00").split(",") if t.strip()]
 # Thư mục xuất dữ liệu tự động hằng tháng
 EXPORT_DIR = _env("SMARTLAB_EXPORT_DIR", os.path.join(os.getcwd(), "exports"))
+# Sao lưu CSDL hằng ngày (giờ, số ngày giữ, thư mục thứ hai sửa trên trang Cài đặt → Sao lưu)
+BACKUP_DIR = _env("SMARTLAB_BACKUP_DIR", os.path.join(os.getcwd(), "backup"))
+MYSQLDUMP = _env("SMARTLAB_MYSQLDUMP")                  # đường dẫn mysqldump.exe khi dùng MySQL
 # File giọng đọc cảnh báo đã tạo sẵn (mp3)
 AUDIO_DIR = _env("SMARTLAB_AUDIO_DIR", os.path.join(os.getcwd(), "audio"))
 

@@ -584,3 +584,63 @@ def test_reversed_freezer_limits_are_understood():
     assert alarms.classify(p, {"temperature": -17.7})[0] == "ok"
     assert alarms.classify(p, {"temperature": -12.0})[0] == "out"
     assert alarms.range_text(-15.0, -25.0, "temperature").startswith("−25")
+
+
+def test_backup_sqlite_daily_prune_and_status(tmp_path):
+    import gzip
+    import sqlite3
+    from datetime import datetime, timedelta
+    from smartlab import backup
+    src = tmp_path / "live.db"
+    with sqlite3.connect(src) as c:
+        c.execute("create table t(x)")
+        c.execute("insert into t values (42)")
+    url = f"sqlite:///{src}"
+    cfg = {"enabled": True, "time": "02:30", "keep_days": 7, "dir": str(tmp_path / "bk"),
+           "copy_dir": str(tmp_path / "usb")}
+    early = datetime(2026, 12, 19, 19, 0)            # 02:00 giờ VN 20/12 -> chưa tới giờ
+    assert backup.run_if_due(cfg, early, url) is None
+    now = datetime(2026, 12, 19, 20, 0)              # 03:00 giờ VN 20/12
+    ok, st, alert = backup.run_if_due(cfg, now, url)
+    assert ok and not alert and st["file"] == "smartlab-2026-12-20.db.gz" and st["copied_to"]
+    assert backup.run_if_due(cfg, now + timedelta(hours=1), url) is None     # mỗi ngày một lần
+    raw = tmp_path / "restored.db"
+    raw.write_bytes(gzip.decompress((tmp_path / "bk" / st["file"]).read_bytes()))
+    assert sqlite3.connect(raw).execute("select x from t").fetchone()[0] == 42
+    assert (tmp_path / "usb" / st["file"]).exists()
+    for d in range(1, 15):                           # bản cũ hơn 7 ngày bị xóa
+        (tmp_path / "bk" / f"smartlab-2026-12-{20 - d:02d}.db.gz").write_bytes(b"x")
+    backup.prune(str(tmp_path / "bk"), 7, datetime(2026, 12, 20).date())
+    days = [d for _, _, d in backup.list_backups(str(tmp_path / "bk"))]
+    assert min(days) == "2026-12-14" and len(days) == 7
+
+
+def test_backup_failure_alerts_once_and_retries(tmp_path):
+    from datetime import datetime, timedelta
+    from smartlab import backup
+    cfg = {"enabled": True, "time": "02:30", "keep_days": 30, "dir": str(tmp_path / "bk"), "copy_dir": ""}
+    url = f"sqlite:///{tmp_path / 'khong-co.db'}"
+    now = datetime(2026, 12, 19, 20, 0)
+    ok, st, alert = backup.run_if_due(cfg, now, url)
+    assert not ok and "khong-co.db" in st["last_error"] and alert
+    assert backup.run_if_due(cfg, now + timedelta(minutes=30), url) is None   # chờ 60 phút mới thử lại
+    ok, st, alert = backup.run_if_due(cfg, now + timedelta(minutes=61), url)
+    assert not ok and not alert                                               # không báo Zalo lần 2 trong ngày
+
+
+def test_backup_settings_page(session, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from smartlab import backup, settings, web
+    settings.put(session, "backup", {"dir": str(tmp_path / "bk")})
+    monkeypatch.setattr(backup, "make_backup", lambda cfg, now_utc=None, url=None, suffix="": {
+        "file": "smartlab-2026-12-19-2130.db.gz", "size": 1234567, "copied_to": "", "copy_error": ""})
+    c = TestClient(web.app)
+    auth = ("admin", "test-pass")
+    assert c.get("/cai-dat/sao-luu").status_code == 401
+    assert "Chưa có bản sao lưu" in c.get("/cai-dat/sao-luu", auth=auth).text
+    r = c.post("/cai-dat/sao-luu", auth=auth, data={"enabled": "1", "time": "3:05", "keep_days": "60", "now": "1"})
+    assert r.status_code == 200 and "Đã sao lưu" in r.text and "smartlab-2026-12-19-2130.db.gz" in r.text
+    cfg = settings.get(session, "backup")
+    assert cfg["time"] == "03:05" and cfg["keep_days"] == 60
+    assert web.api_status(session)["backup"]["file"] == "smartlab-2026-12-19-2130.db.gz"
+    assert c.get("/cai-dat/sao-luu/tai/..%2F.env", auth=auth).status_code == 404

@@ -8,7 +8,7 @@ import time
 
 import paho.mqtt.client as mqtt
 
-from . import api_poll, config, notify, records, service, settings, simulate, tv_auto
+from . import api_poll, backup, config, notify, records, service, settings, simulate, tv_auto
 from .db import SessionLocal, init_db
 
 log = logging.getLogger("smartlab.worker")
@@ -78,6 +78,15 @@ def run():
                     log.info("Đã xuất dữ liệu tháng trước vào %s", folder)
         except Exception:
             log.exception("Lỗi ghi sổ / xuất dữ liệu")
+        try:
+            with SessionLocal() as s:
+                bcfg = settings.get(s, "backup")
+            res = backup.run_if_due(bcfg)                    # chạy ngoài khóa: SQLite tự cho đọc song song
+            if res and res[2]:
+                with SessionLocal() as s:
+                    notify.send_system(s, res[2])
+        except Exception:
+            log.exception("Lỗi sao lưu")
         try:
             with SessionLocal() as s:
                 jobs = poller.due(s)
