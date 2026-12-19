@@ -492,6 +492,19 @@ powercfg /change standby-timeout-ac 0
 powercfg /change hibernate-timeout-ac 0
 powercfg /hibernate off
 
+Step "Công cụ quản lý máy chủ (QuanLySmartLab.cmd) + shortcut trên Desktop"
+foreach ($f in @("QuanLySmartLab.cmd", "QuanLySmartLab.ps1")) {
+    Copy-Item -Force "$PSScriptRoot\$f" $InstallDir -ErrorAction Stop
+}
+try {
+    $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:PUBLIC\Desktop\Quản lý SmartLab.lnk")
+    $lnk.TargetPath = "$InstallDir\QuanLySmartLab.cmd"
+    $lnk.WorkingDirectory = $InstallDir
+    $lnk.IconLocation = "$env:SystemRoot\System32\shell32.dll,21"
+    $lnk.Save()
+    Info "Shortcut: Desktop\Quản lý SmartLab"
+} catch { Info "Không tạo được shortcut trên Desktop: $_" }
+
 # ---------------------------------------------------------------- Xong
 $ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike "127.*" -and $_.PrefixOrigin -ne "WellKnown" } |
        Select-Object -First 1).IPAddress
@@ -503,6 +516,7 @@ Write-Host "Ghép cảm biến      : http://${ip}:$Z2mPort"
 Write-Host "MQTT cho camera RO : máy chủ $ip, cổng $MqttPort; ro01 / $ro1Pw ; ro02 / $ro2Pw"
 Write-Host "Mật khẩu lưu tại   : $EnvFile (chỉ Administrators đọc được)"
 Write-Host "Nhật ký            : $Logs"
+Write-Host "Dừng / khởi động   : $InstallDir\QuanLySmartLab.cmd (shortcut 'Quản lý SmartLab' trên Desktop)"
 Write-Host "Sao lưu hằng ngày  : $InstallDir\backup lúc 02:30 (sửa ở http://${ip}:$WebPort/cai-dat/sao-luu)"
 Write-Host "`nViệc còn lại làm tay:" -ForegroundColor Yellow
 Write-Host " 1. BIOS: 'Restore on AC Power Loss' = Power On"

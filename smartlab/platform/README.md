@@ -11,6 +11,7 @@ Python (FastAPI) + MySQL + MQTT (Mosquitto) + Zigbee2MQTT, chạy bằng Docker 
 | Cảnh báo | Vượt ngưỡng liên tục quá thời gian trễ → Zalo; nhắc lại 30 phút; báo trở lại bình thường; mất tín hiệu |
 | Chống báo nhầm | Mở cửa tủ ngắn không báo; điểm chưa ghép nối không báo; khởi động lại máy chủ không báo mất tín hiệu hàng loạt |
 | Sao lưu | Mỗi ngày 02:30 nén toàn bộ CSDL vào `<cài đặt>\backup` (giữ 30 ngày), chép thêm 1 bản ra ổ ngoài / ổ mạng nếu khai báo; lỗi báo Zalo; sửa và tải bản sao lưu ở `/cai-dat/sao-luu` |
+| Quản lý máy chủ | `QuanLySmartLab.cmd` trong thư mục cài (shortcut "Quản lý SmartLab" trên Desktop): xem trạng thái, khởi động / dừng / khởi động lại tất cả hoặc riêng dashboard, Zigbee2MQTT; xem nhật ký; dùng dòng lệnh: `QuanLySmartLab.cmd status\|start\|stop\|restart\|restart-web` |
 | API | `/api/status`, `/api/events` |
 | Giả lập | `tools/simulator.py`: 23 điểm đo, kịch bản bình thường / có sự cố |
 
